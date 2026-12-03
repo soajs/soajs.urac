@@ -678,7 +678,6 @@ function init(service, localConfig, cb) {
         bl.selfInvite = require("./lib/selfInvite.js")(bl);
         bl.inviteUsers = require("./lib/inviteUsers.js")(bl);
         bl.uninviteUsers = require("./lib/uninviteUsers.js")(bl);
-        bl.editPin = require("./lib/editPin.js")(bl);
         bl.emailToken = require("./lib/emailToken.js")(bl);
         bl.resendCode = require("./lib/resendCode.js")(bl);
         bl.inviteToJoin = require("./lib/inviteToJoin.js")(bl);

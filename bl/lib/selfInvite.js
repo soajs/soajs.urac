@@ -8,10 +8,6 @@
  * found in the LICENSE file at the root of this repository
  */
 
-const lib = {
-    "mail": null,
-    "pin": require("../../lib/pin.js")
-};
 
 let bl = null;
 let local = (soajs, inputmaskData, options, cb) => {
@@ -58,39 +54,14 @@ let local = (soajs, inputmaskData, options, cb) => {
                 "code": inputmaskData.tenant.code
             }
         };
-        obj.tenant.pin = {};
         if (inputmaskData.groups) {
             obj.groups = inputmaskData.groups;
         }
-
-        let generatedPin = null;
-        if (inputmaskData.pin && inputmaskData.pin.code) {
-            let pinConfig = lib.pin.config(soajs, bl.user.localConfig);
-            try {
-                generatedPin = lib.pin.generate(pinConfig);
-                obj.tenant.pin.code = generatedPin;
-                obj.tenant.pin.allowed = !!inputmaskData.pin.allowed;
-                if (!userRecord.tenant.pin) {
-                    userRecord.tenant.pin = {};
-                }
-                userRecord.tenant.pin.allowed = !!inputmaskData.pin.allowed;
-            } catch (e) {
-                return cb(bl.user.handleError(soajs, 525, null));
-            }
-        }
         userRecord.config.allowedTenants.push(obj);
 
-        modelObj.save(userRecord, (err, response) => {
+        modelObj.save(userRecord, (err) => {
             if (err) {
                 return cb(bl.user.handleError(soajs, 602, err));
-            }
-            if (response && generatedPin) {
-                userRecord.pin = generatedPin;
-                lib.mail.send(soajs, 'invitePin', userRecord, null, function (error) {
-                    if (error) {
-                        soajs.log.info('invitePin: No Mail was sent: ' + error.message);
-                    }
-                });
             }
             return cb(null, {
                 "id": userRecord._id.toString(),
@@ -101,7 +72,7 @@ let local = (soajs, inputmaskData, options, cb) => {
 
     if (soajs && soajs.urac && soajs.urac.username) {
         data.username = soajs.urac.username;
-        data.keep = {"pin": true};
+        data.keep = {"all": true};
         bl.user.getUserByUsername(soajs, data, options, (error, userRecord) => {
             return goInvite(error, userRecord);
         });
@@ -113,6 +84,5 @@ let local = (soajs, inputmaskData, options, cb) => {
 
 module.exports = function (_bl) {
     bl = _bl;
-    lib.mail = require("../../lib/mail.js")(bl);
     return local;
 };

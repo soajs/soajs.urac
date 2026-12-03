@@ -29,7 +29,6 @@ describe("starting index integration tests", () => {
 		require('./put/changePassword.test');
 		require('./put/resetPassword.test');
 		require('./put/accountEmail.test');
-		require('./put/userPin.test');
 		require('./put/inviteUsers.test');
         require('./put/selfInvite.test');
 		require('./put/uninviteUsers.test');
