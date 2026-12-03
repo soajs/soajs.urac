@@ -10,7 +10,6 @@
 
 const lib = {
     "mail": null,
-    "pin": require("../../lib/pin.js"),
     "generateUsername": require("../../lib/generateUsername.js")
 };
 
@@ -38,20 +37,12 @@ let local = (soajs, inputmaskData, options, cb) => {
 
         inputmaskData.config = {};
 
-        let doAdd = (pin, pinCode) => {
+        let doAdd = () => {
             bl.user.add(soajs, inputmaskData, options, (error, userRecord) => {
                 if (error) {
                     //close model
                     bl.user.mt.closeModel(modelObj);
                     return cb(error, null);
-                }
-                if (pin) {
-                    userRecord.pin = pinCode;
-                    lib.mail.send(soajs, 'invitePin', userRecord, null, function (error) {
-                        if (error) {
-                            soajs.log.info('invitePin: No Mail was sent: ' + error.message);
-                        }
-                    });
                 }
                 if (userRecord.status === "pending") {
                     bl.user.mt.closeModel(modelObj);
@@ -93,30 +84,6 @@ let local = (soajs, inputmaskData, options, cb) => {
             });
         };
 
-        let doPin = (mainTenant) => {
-            let generatedPin = null;
-            if (inputmaskData.pin && inputmaskData.pin.code) {
-                let pinConfig = lib.pin.config(soajs, bl.user.localConfig);
-                try {
-                    generatedPin = lib.pin.generate(pinConfig);
-                    if (mainTenant) {
-                        inputmaskData.tenant.pin.code = generatedPin;
-                    } else {
-                        inputmaskData.config.allowedTenants[0].tenant.pin.code = generatedPin;
-                        inputmaskData.config.allowedTenants[0].tenant.pin.allowed = !!inputmaskData.pin.allowed;
-                    }
-                    inputmaskData.tenant.pin.allowed = !!inputmaskData.pin.allowed;
-                    doAdd(true, generatedPin);
-                } catch (e) {
-                    //close model
-                    bl.user.mt.closeModel(modelObj);
-                    return cb(bl.user.handleError(soajs, 525, e));
-                }
-            } else {
-                doAdd(false, null);
-            }
-        };
-
         if (inputmaskData.membership) {
             let membershipConfig = null;
             if (soajs.servicesConfig && soajs.servicesConfig.urac && soajs.servicesConfig.urac.membership) {
@@ -145,8 +112,7 @@ let local = (soajs, inputmaskData, options, cb) => {
         if (soajs.tenant.type === "client" && soajs.tenant.main) {
             inputmaskData.tenant = {
                 id: soajs.tenant.main.id,
-                code: soajs.tenant.main.code,
-                pin: {}
+                code: soajs.tenant.main.code
             };
             if (!inputmaskData.config.allowedTenants) {
                 inputmaskData.config.allowedTenants = [];
@@ -154,8 +120,7 @@ let local = (soajs, inputmaskData, options, cb) => {
             let allowedTenantObj = {
                 "tenant": {
                     "id": soajs.tenant.id,
-                    "code": soajs.tenant.code,
-                    "pin": {}
+                    "code": soajs.tenant.code
                 }
             };
             if (inputmaskData.groups) {
@@ -164,20 +129,17 @@ let local = (soajs, inputmaskData, options, cb) => {
             }
 
             inputmaskData.config.allowedTenants.push(allowedTenantObj);
-
-            doPin(false);
+        } else if (!inputmaskData.tenant) {
+            inputmaskData.tenant = {
+                "id": soajs.tenant.id,
+                "code": soajs.tenant.code
+            };
         } else {
-            if (!inputmaskData.tenant) {
-                inputmaskData.tenant = {
-                    "id": soajs.tenant.id,
-                    "code": soajs.tenant.code,
-                    "pin": {}
-                };
-            } else {
-                inputmaskData.tenant.pin = {};
-            }
-            doPin(true);
+            // a pin is no longer used, it is not stored
+            delete inputmaskData.tenant.pin;
         }
+        delete inputmaskData.pin;
+        doAdd();
     });
 };
 

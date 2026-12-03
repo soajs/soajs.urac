@@ -1,7 +1,7 @@
 {
   "name": "soajs.urac",
   "description": "soajs URAC service",
-  "version": "4.1.30",
+  "version": "4.1.31",
   "author": {
     "name": "soajs team",
     "email": "team@soajs.org"
@@ -35,7 +35,7 @@
     "async": "3.2.6",
     "handlebars": "4.7.10",
     "soajs": "4.1.24",
-    "twilio": "5.12.2",
+    "twilio": "6.3.1",
     "uuid": "13.0.2"
   }
 }

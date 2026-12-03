@@ -89,6 +89,48 @@ describe("Unit test for: model - user", function () {
         });
     });
 
+    // tony has a pin an older version stored, on his tenant and on an allowed tenant
+    it("getUserByUsername - a stored pin is not answered", function (done) {
+        modelObj.getUserByUsername({"username": "tony", "keep": {"allowedTenants": true}}, (error, record) => {
+            assert.ifError(error);
+            assert.equal(record.username, "tony");
+            assert.strictEqual(record.tenant.pin, undefined);
+            assert.ok(record.config.allowedTenants.length > 0);
+            record.config.allowedTenants.forEach((one) => {
+                assert.strictEqual(one.tenant.pin, undefined);
+            });
+            done();
+        });
+    });
+
+    it("getUserByUsername - keep all reads the stored record as is", function (done) {
+        modelObj.getUserByUsername({"username": "tony", "keep": {"all": true}}, (error, record) => {
+            assert.ifError(error);
+            assert.ok(record.tenant.pin);
+            assert.ok(record.config.allowedTenants.some((one) => one.tenant.pin));
+            assert.strictEqual(record.password, undefined);
+            done();
+        });
+    });
+
+    it("getUser - a stored pin is not answered", function (done) {
+        modelObj.getUserByUsername({"username": "tony"}, (error, found) => {
+            assert.ifError(error);
+            modelObj.getUser({"id": found._id.toString(), "keep": {"allowedTenants": true}}, (error, record) => {
+                assert.ifError(error);
+                assert.strictEqual(record.tenant.pin, undefined);
+                record.config.allowedTenants.forEach((one) => {
+                    assert.strictEqual(one.tenant.pin, undefined);
+                });
+                modelObj.getUser({"id": found._id.toString(), "keep": {"all": true}}, (error, record) => {
+                    assert.ifError(error);
+                    assert.ok(record.tenant.pin);
+                    done();
+                });
+            });
+        });
+    });
+
     it("getUserByUsername - with email", function (done) {
         let data = {
             "username": "tony@localhost.com"
@@ -981,219 +1023,6 @@ describe("Unit test for: model - user", function () {
             status: 'active',
             tenant: soajs_sub.tenant
         }, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Fails - deleteUpdatePin - null data', (done) => {
-        modelObj.deleteUpdatePin(null, (err) => {
-            assert.ok(err);
-            assert.deepEqual(err, new Error("User: user [id | username | email], status, pin and tenant information are required."));
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Update - id', (done) => {
-        let data = {
-            user: {
-                id: '5d7fee0876186d9ab9b36492'
-            },
-            status: 'active',
-            pin: {
-                code: '1235',
-                allowed: true
-            },
-            tenant: {
-                id: "5c0e74ba9acc3c5a84a51259",
-                code: "TES0",
-            }
-        };
-        modelObj.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Update - username', (done) => {
-        let data = {
-            user: {
-                username: 'tony'
-            },
-            status: 'active',
-            pin: {
-                code: "5678",
-                allowed: true
-            },
-            tenant: {
-                id: "5c0e74ba9acc3c5a84a51259",
-                code: "TES0",
-            }
-        };
-        modelObj.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Update - email', (done) => {
-        let data = {
-            user: {
-                email: 'john@localhost.com'
-            },
-            status: 'active',
-            pin: {
-                code: '1235',
-                allowed: true
-            },
-            tenant: {
-                id: "5c0e74ba9acc3c5a84a51259",
-                code: "TES0"
-            }
-        };
-        modelObj.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Fails - deleteUpdatePin - Update - no code no allowed in pin', (done) => {
-        let data = {
-            user: {
-                email: 'john@localhost.com'
-            },
-            status: 'active',
-            pin: {},
-            tenant: {
-                id: "5c0e74ba9acc3c5a84a51259",
-                code: "TES0"
-            }
-        };
-        modelObj.deleteUpdatePin(data, (err) => {
-            assert.ok(err);
-            assert.deepEqual(err, new Error("User: pin [code or allowed] is required."));
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Delete - email', (done) => {
-        let data = {
-            user: {
-                username: 'tony'
-            },
-            status: 'active',
-            pin: {
-                delete: true,
-                code: "5678",
-                allowed: true
-            },
-            tenant: {
-                id: "5c0e74ba9acc3c5a84a51259",
-                code: "TES0",
-            }
-        };
-        modelObj.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Delete - username - not found', (done) => {
-        let data = {
-            user: {
-                username: 'tony'
-            },
-            status: 'active',
-            pin: {
-                delete: true,
-                code: "1234",
-                allowed: true
-            },
-            tenant: {
-                id: "10d2cb5fc04ce51e06000004",
-                code: "anyy",
-            }
-        };
-        modelObj.deleteUpdatePin(data, (err, result) => {
-            assert.deepEqual(result, 0);
-            //assert.ok(err);
-            //assert.deepEqual(err, new Error("User: Pin of user [tony] was not deleted."));
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Update - username', (done) => {
-        let data = {
-            user: {
-                username: 'tony'
-            },
-            status: 'active',
-            pin: {
-                reset: true,
-                allowed: false
-            },
-            tenant: soajs.tenant,
-        };
-        modelObj.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Delete - username - client', (done) => {
-        let data = {
-            user: {
-                username: 'johnd'
-            },
-            status: 'active',
-            pin: {
-                delete: true,
-            },
-            tenant: soajs_sub.tenant,
-        };
-        modelObj_sub.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Update - username - allowed - client', (done) => {
-        let data = {
-            user: {
-                username: 'johnd'
-            },
-            status: 'active',
-            pin: {
-                allowed: false
-            },
-            tenant: soajs_sub.tenant,
-        };
-        modelObj_sub.deleteUpdatePin(data, (err, result) => {
-            assert.ok(result);
-            assert.deepEqual(result, 1);
-            done();
-        });
-    });
-
-    it('Success - deleteUpdatePin - Update - username - client', (done) => {
-        let data = {
-            user: {
-                username: 'johnd'
-            },
-            status: 'active',
-            pin: {
-                code: '1553'
-            },
-            tenant: soajs_sub.tenant,
-        };
-        modelObj_sub.deleteUpdatePin(data, (err, result) => {
             assert.ok(result);
             assert.deepEqual(result, 1);
             done();
