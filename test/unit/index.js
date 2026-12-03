@@ -106,6 +106,7 @@ describe("Starting URAC Unit test", () => {
         require("./model/mongo/group.js");
         require("./model/mongo/user.js");
         require("./model/mongo/token.js");
+        require("./lib/message.test.js");
         done();
     });
 
