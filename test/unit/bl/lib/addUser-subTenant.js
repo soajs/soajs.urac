@@ -127,7 +127,8 @@ describe("Unit test for: BL - addUser sub tenant", () => {
             }
             else {
                 data._id = "5cfb05c22ac09278709d0141";
-                assert.ok(data.config.allowedTenants[0].tenant.pin.code);
+                assert.strictEqual(data.config.allowedTenants[0].tenant.pin, undefined);
+                assert.strictEqual(data.tenant.pin, undefined);
                 return cb(null, data);
             }
         };

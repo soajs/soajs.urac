@@ -9,10 +9,6 @@
  */
 
 const async = require("async");
-const lib = {
-    "mail": null,
-    "pin": require("../../lib/pin.js")
-};
 
 let bl = null;
 let local = (soajs, inputmaskData, options, cb) => {
@@ -73,7 +69,6 @@ let local = (soajs, inputmaskData, options, cb) => {
                     "code": inputmaskData.tenant.code
                 }
             };
-            obj.tenant.pin = {};
             if (oneUser.groups) {
                 obj.groups = oneUser.groups;
             } else if (oneUser.membership) {
@@ -101,38 +96,14 @@ let local = (soajs, inputmaskData, options, cb) => {
                 }
             }
 
-            let generatedPin = null;
-            if (oneUser.pin && oneUser.pin.code) {
-                let pinConfig = lib.pin.config(soajs, bl.user.localConfig);
-                try {
-                    generatedPin = lib.pin.generate(pinConfig);
-                    obj.tenant.pin.code = generatedPin;
-                    obj.tenant.pin.allowed = !!oneUser.pin.allowed;
-                    if (!userRecord.tenant.pin) {
-                        userRecord.tenant.pin = {};
-                    }
-                    userRecord.tenant.pin.allowed = !!oneUser.pin.allowed;
-                } catch (e) {
-                    responseObj.reason = "Failed to generate pin at this.";
-                    records.failed.push(responseObj);
-                    return callback();
-                }
-            }
             userRecord.config.allowedTenants.push(obj);
 
-            modelObj.save(userRecord, (err, response) => {
+            // a pin in the input (oneUser.pin) is no longer used
+            modelObj.save(userRecord, (err) => {
                 if (err) {
                     responseObj.reason = err.message;
                     records.failed.push(responseObj);
                     return callback();
-                }
-                if (response && generatedPin) {
-                    userRecord.pin = generatedPin;
-                    lib.mail.send(soajs, 'invitePin', userRecord, null, function (error) {
-                        if (error) {
-                            soajs.log.info('invitePin: No Mail was sent: ' + error.message);
-                        }
-                    });
                 }
                 records.succeeded.push(responseObj);
                 return callback();
@@ -142,7 +113,7 @@ let local = (soajs, inputmaskData, options, cb) => {
         if (oneUser.user.id) {
             let responseObj = {"id": oneUser.user.id};
             data.id = oneUser.user.id;
-            data.keep = {"pin": true};
+            data.keep = {"all": true};
             data.ignoreStatus = true;
             bl.user.getUser(soajs, data, options, (error, userRecord) => {
                 return goInvite(error, userRecord, responseObj);
@@ -150,14 +121,14 @@ let local = (soajs, inputmaskData, options, cb) => {
         } else if (oneUser.user.username) {
             let responseObj = {"username": oneUser.user.username};
             data.username = oneUser.user.username;
-            data.keep = {"pin": true};
+            data.keep = {"all": true};
             bl.user.getUserByUsername(soajs, data, options, (error, userRecord) => {
                 return goInvite(error, userRecord, responseObj);
             });
         } else if (oneUser.user.email) {
             let responseObj = {"email": oneUser.user.email};
             data.username = oneUser.user.email;
-            data.keep = {"pin": true};
+            data.keep = {"all": true};
             bl.user.getUserByUsername(soajs, data, options, (error, userRecord) => {
                 return goInvite(error, userRecord, responseObj);
             });
@@ -176,6 +147,5 @@ let local = (soajs, inputmaskData, options, cb) => {
 
 module.exports = function (_bl) {
     bl = _bl;
-    lib.mail = require("../../lib/mail.js")(bl);
     return local;
 };

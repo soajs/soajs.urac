@@ -119,7 +119,7 @@ describe("Unit test for: BL - addUser main tenant", () => {
                 return cb(error, null);
             } else {
                 data._id = "5cfb05c22ac09278709d0141";
-                assert.ok(data.tenant.pin.code);
+                assert.strictEqual(data.tenant.pin, undefined);
                 return cb(null, data);
             }
         };

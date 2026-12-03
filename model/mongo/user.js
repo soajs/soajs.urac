@@ -162,7 +162,7 @@ function User(soajs, localConfig, mongoCore) {
                     "col": colName,
                     "i": { "username": 1 },
                     "o": { unique: true },
-                    "usedBy": ["core.lastLogin", "core.getUserByUsernameOrId", "getUserByUsername", "checkUsername", "getUser", "uninvite", "deleteUpdatePin (partial)"]
+                    "usedBy": ["core.lastLogin", "core.getUserByUsernameOrId", "getUserByUsername", "checkUsername", "getUser", "uninvite"]
                 },
 
                 {
@@ -176,39 +176,7 @@ function User(soajs, localConfig, mongoCore) {
                             }
                         }
                     },
-                    "usedBy": ["core.getUserByEmail", "getUserByUsername", "checkUsername", "getUser", "uninvite", "deleteUpdatePin (partial)"]
-                },
-
-                {
-                    "col": colName, "i": {
-                        "config.allowedTenants.tenant.pin.code": 1,
-                        "config.allowedTenants.tenant.id": 1
-                    },
-                    "o": {
-                        unique: true,
-                        partialFilterExpression: {
-                            "config.allowedTenants.tenant.pin.code": {
-                                "$exists": true
-                            }
-                        }
-                    },
-                    "usedBy": ["core.getUserByPin"]
-                },
-
-                {
-                    "col": colName, "i": {
-                        "tenant.pin.code": 1,
-                        "tenant.id": 1
-                    },
-                    "o": {
-                        unique: true,
-                        partialFilterExpression: {
-                            "tenant.pin.code": {
-                                "$exists": true
-                            }
-                        }
-                    },
-                    "usedBy": ["core.getUserByPin"]
+                    "usedBy": ["core.getUserByEmail", "getUserByUsername", "checkUsername", "getUser", "uninvite"]
                 },
 
                 {
@@ -337,21 +305,23 @@ User.prototype.getUserByUsername = function (data, cb) {
             condition.status = data.status;
         }
     }
+    // a pin an older version stored is never answered
     let options = {
         "projection": {
             "password": 0,
             "config": 0,
             "socialId": 0,
-            "tenant.pin.code": 0
+            "tenant.pin": 0
         }
     };
     if (data.keep && data.keep.allowedTenants) {
         delete options.projection.config;
         options.projection["config.allowedTenants.tenant.pin"] = 0;
     }
-    if (data.keep && data.keep.pin) {
+    // keep.all: the stored tenant and config as they are, for a save that sets them whole
+    if (data.keep && data.keep.all) {
         delete options.projection.config;
-        delete options.projection["tenant.pin.code"];
+        delete options.projection["tenant.pin"];
         delete options.projection["config.allowedTenants.tenant.pin"];
     }
     __self.mongoCore.findOne(colName, condition, options, (err, record) => {
@@ -387,22 +357,24 @@ User.prototype.getUser = function (data, cb) {
                 condition.status = data.status;
             }
         }
+        // a pin an older version stored is never answered
         let options = {
             "projection": {
                 "password": 0,
                 "config": 0,
                 "socialId": 0,
-                "tenant.pin.code": 0
+                "tenant.pin": 0
             }
         };
-        if (data.keep && data.keep.pin) {
-            delete options.projection.config;
-            delete options.projection["tenant.pin.code"];
-        }
         if (data.keep && data.keep.allowedTenants) {
             delete options.projection.config;
-            delete options.projection["config.allowedTenants.tenant.pin.code"];
             options.projection["config.allowedTenants.tenant.pin"] = 0;
+        }
+        // keep.all: the stored tenant and config as they are, for a save that sets them whole
+        if (data.keep && data.keep.all) {
+            delete options.projection.config;
+            delete options.projection["tenant.pin"];
+            delete options.projection["config.allowedTenants.tenant.pin"];
         }
         if (data.keep && data.keep.pwd) {
             delete options.projection.password;
@@ -541,11 +513,11 @@ User.prototype.getUsers = function (data, cb) {
         'password': 0,
         'config': 0,
         'socialId': 0,
-        'tenant.pin.code': 0
+        'tenant.pin': 0
     };
     if (data && data.config) {
         delete options.projection.config;
-        options.projection['config.allowedTenants.tenant.pin.code'] = 0;
+        options.projection['config.allowedTenants.tenant.pin'] = 0;
     }
     if (data && data.tenant && data.tenant.main && data.tenant.main.id) {
         condition["config.allowedTenants.tenant.id"] = data.tenant.id;
@@ -660,11 +632,11 @@ User.prototype.getUsersByIds = function (data, cb) {
             'password': 0,
             'config': 0,
             'socialId': 0,
-            'tenant.pin.code': 0
+            'tenant.pin': 0
         };
         if (data && data.config) {
             delete options.projection.config;
-            options.projection['config.allowedTenants.tenant.pin.code'] = 0;
+            options.projection['config.allowedTenants.tenant.pin'] = 0;
         }
         __self.mongoCore.find(colName, condition, options, (err, records) => {
             return cb(err, records);
@@ -1076,164 +1048,6 @@ User.prototype.editGroups = function (data, cb) {
             }
             let condition = { "_id": _id };
             doEdit(condition);
-        });
-    }
-};
-
-/**
- * To delete or update a user pin
- *
- * @param data
- *  should have:
- *      required (user[id | username | email], status, tenant, pin[delete || (code || allowed)])
- *
- * @param cb
- */
-User.prototype.deleteUpdatePin = function (data, cb) {
-    let __self = this;
-
-    if (!data || !data.user || !(data.user.id || data.user.username || data.user.email) || !data.status || !data.pin || !data.tenant) {
-        let error = new Error("User: user [id | username | email], status, pin and tenant information are required.");
-        return cb(error, null);
-    }
-
-    let doDelete = (condition) => {
-        let s = null;
-        if (data.tenant.type === "client" && data.tenant.main) {
-            s = {
-                "$unset": {
-                    "config.allowedTenants.$.tenant.pin": 1
-                }
-            };
-            condition["config.allowedTenants.tenant.id"] = data.tenant.id;
-        } else {
-            s = {
-                "$unset": {
-                    "tenant.pin": 1
-                }
-            };
-            condition["tenant.id"] = data.tenant.id;
-        }
-        if (!s.$set) {
-            s.$set = {};
-        }
-        s.$set.ts = new Date().getTime();
-        __self.mongoCore.updateOne(colName, condition, s, null, (err, record) => {
-            let nModified = 0;
-            if (!record) {
-                nModified = 0;
-            } else {
-                nModified = record.nModified || 0;
-            }
-            if (!nModified && data.tenant.type === "product") {
-                //try to delete the pin in case of roaming
-                s = {
-                    "$unset": {
-                        "config.allowedTenants.$.tenant.pin": 1
-                    }
-                };
-                if (!s.$set) {
-                    s.$set = {};
-                }
-                s.$set.ts = new Date().getTime();
-                condition["config.allowedTenants.tenant.id"] = data.tenant.id;
-                condition["tenant.id"] = { "$ne": data.tenant.id };
-                __self.mongoCore.updateOne(colName, condition, s, null, (err, record) => {
-                    let nModified = 0;
-                    if (!record) {
-                        nModified = 0;
-                    } else {
-                        nModified = record.nModified || 0;
-                    }
-                    return cb(err, nModified);
-                });
-            } else {
-                return cb(err, nModified);
-            }
-        });
-    };
-
-    let doUpdate = (condition) => {
-        let s = { "$set": {} };
-        if (data.tenant.type === "client" && data.tenant.main) {
-            if (data.pin.code) {
-                s.$set["config.allowedTenants.$.tenant.pin.code"] = data.pin.code;
-            }
-            if (data.pin.hasOwnProperty("allowed")) {
-                s.$set["config.allowedTenants.$.tenant.pin.allowed"] = data.pin.allowed;
-            }
-            condition["config.allowedTenants.tenant.id"] = data.tenant.id;
-        } else {
-
-            if (data.pin.code) {
-                s.$set["tenant.pin.code"] = data.pin.code;
-            }
-            if (data.pin.hasOwnProperty("allowed")) {
-                s.$set["tenant.pin.allowed"] = data.pin.allowed;
-            }
-            condition["tenant.id"] = data.tenant.id;
-        }
-        s.$set.ts = new Date().getTime();
-        __self.mongoCore.updateOne(colName, condition, s, null, (err, record) => {
-            let nModified = 0;
-            if (!record) {
-                nModified = 0;
-            } else {
-                nModified = record.nModified || 0;
-            }
-            if (!nModified && data.tenant.type === "product") {
-                //try to update the pin in case of roaming
-                let s = { "$set": {} };
-                if (data.pin.code) {
-                    s.$set["config.allowedTenants.$.tenant.pin.code"] = data.pin.code;
-                }
-                if (data.pin.hasOwnProperty("allowed")) {
-                    s.$set["config.allowedTenants.$.tenant.pin.allowed"] = data.pin.allowed;
-                }
-                condition["config.allowedTenants.tenant.id"] = data.tenant.id;
-                condition["tenant.id"] = { "$ne": data.tenant.id };
-                s.$set.ts = new Date().getTime();
-                __self.mongoCore.updateOne(colName, condition, s, null, (err, record) => {
-                    let nModified = 0;
-                    if (!record) {
-                        nModified = 0;
-                    } else {
-                        nModified = record.nModified || 0;
-                    }
-                    return cb(err, nModified);
-                });
-            } else {
-                return cb(err, nModified);
-            }
-        });
-    };
-
-    let doPin = (condition) => {
-        condition.status = data.status;
-        if (data.pin.delete) {
-            doDelete(condition);
-        } else {
-            if (!(data.pin.code || data.pin.hasOwnProperty("allowed"))) {
-                let error = new Error("User: pin [code or allowed] is required.");
-                return cb(error, null);
-            }
-            doUpdate(condition);
-        }
-    };
-
-    if (data.user.username) {
-        let condition = { 'username': data.user.username };
-        doPin(condition);
-    } else if (data.user.email) {
-        let condition = { 'email': data.user.email };
-        doPin(condition);
-    } else {
-        __self.validateId(data.user.id, (err, _id) => {
-            if (err) {
-                return cb(err, null);
-            }
-            let condition = { "_id": _id };
-            doPin(condition);
         });
     }
 };
