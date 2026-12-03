@@ -52,11 +52,6 @@ module.exports = {
     //-------------------------------------
     "hashIterations": 12,
 
-    "pinConfiguration": {
-        "charLength": 4,
-        "characters": "0123456789"
-    },
-
     "errors": {
         400: "Business logic required data are missing.",
         402: "User Already exists.",
@@ -67,7 +62,6 @@ module.exports = {
         522: "The password and its confirmation do not match.",
         523: "The provided current password is not correct.",
         524: "Cannot join with a sub tenant key",
-        525: "Unable to generate pin at this time.",
         526: "Email already exists.",
         527: "username or id is required to invite user.",
         528: "Cannot invite user with locked record.",
@@ -326,7 +320,7 @@ module.exports = {
                 "commonFields": ["start", "limit", "keywords"],
                 "config": {
                     "source": ['query.config'],
-                    "validation": { "type": "boolean", "description": "Include config.allowedTenants in results (pin codes hidden)" }
+                    "validation": { "type": "boolean", "description": "Include config.allowedTenants in results" }
                 },
                 "scope": {
                     "source": ['query.scope'],
@@ -360,7 +354,7 @@ module.exports = {
                 "commonFields": ["start", "limit", "keywords"],
                 "config": {
                     "source": ['query.config'],
-                    "validation": { "type": "boolean", "description": "Include config.allowedTenants in results (pin codes hidden)" }
+                    "validation": { "type": "boolean", "description": "Include config.allowedTenants in results" }
                 },
                 "scope": {
                     "source": ['query.scope'],
@@ -803,23 +797,6 @@ module.exports = {
                     "source": ['body.passwordEncrypted'],
                     "validation": { "type": "boolean", "description": "True if password is already hashed; stored as is" }
                 },
-                "pin": {
-                    "source": ['body.pin'],
-                    "validation": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                            "code": {
-                                "type": 'boolean'
-                            },
-                            "allowed": {
-                                "type": 'boolean'
-                            }
-                        },
-                        "required": ["code", "allowed"],
-                        "description": "{code: true generates a pin and emails it, allowed: pin login allowed}"
-                    }
-                },
                 "ln": {
                     "source": ['body.ln'],
                     "validation": { "type": "string", "description": "Language code; selects localized email/link config" }
@@ -940,7 +917,7 @@ module.exports = {
                 },
                 "config": {
                     "source": ['body.config'],
-                    "validation": { "type": "boolean", "description": "Include config.allowedTenants in results (pin codes hidden)" }
+                    "validation": { "type": "boolean", "description": "Include config.allowedTenants in results" }
                 }
             },
 
@@ -1484,41 +1461,6 @@ module.exports = {
                     }
                 }
             },
-            '/admin/user/pin': {
-                "_apiInfo": {
-                    "l": "Delete, reset (emails new pin) or allow/deny a user's pin in the caller's tenant",
-                    "group": "User administration"
-                },
-                "commonFields": ["user"],
-                "pin": {
-                    "source": ['body.pin'],
-                    "required": true,
-                    "validation": {
-                        "type": "object",
-                        "properties": {
-                            "oneOf": [
-                                {
-                                    "delete": {
-                                        "type": "boolean",
-                                        "required": true
-                                    }
-                                },
-                                {
-                                    "reset": {
-                                        "type": "boolean",
-                                        "required": true
-                                    },
-                                    "allowed": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            ]
-                        },
-                        "description": "{delete: true} removes the pin; {reset: true} emails a new pin; allowed toggles pin login"
-                    }
-                }
-            },
-
             '/admin/user/status': {
                 "_apiInfo": {
                     "l": "Change the status of a user by id",
@@ -1692,25 +1634,8 @@ module.exports = {
 
             '/admin/user/self/invite': {
                 "_apiInfo": {
-                    "l": "Add the logged-in user to another tenant with optional groups and pin",
+                    "l": "Add the logged-in user to another tenant with optional groups",
                     "group": "User administration"
-                },
-                "pin": {
-                    "source": ['body.pin'],
-                    "validation": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                            "code": {
-                                "type": "boolean"
-                            },
-                            "allowed": {
-                                "type": "boolean"
-                            }
-                        },
-                        "required": ["code", "allowed"],
-                        "description": "{code: true generates a pin and emails it, allowed: pin login allowed}"
-                    }
                 },
                 "groups": {
                     "source": ['body.groups'],
@@ -1782,15 +1707,7 @@ module.exports = {
                                 },
                                 "pin": {
                                     "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "boolean"
-                                        },
-                                        "allowed": {
-                                            "type": "boolean"
-                                        }
-                                    },
-                                    "required": ["code", "allowed"]
+                                    "description": "Ignored; accepted so that clients still sending it keep working"
                                 },
                                 "groups": {
                                     "type": "array",
@@ -1803,7 +1720,7 @@ module.exports = {
                                 }
                             }
                         },
-                        "description": "Up to 100 of {user: {id, username or email}, groups, membership, pin}; groups win over membership"
+                        "description": "Up to 100 of {user: {id, username or email}, groups, membership}; groups win over membership"
                     }
                 }
             },
@@ -1848,15 +1765,7 @@ module.exports = {
                                 },
                                 "pin": {
                                     "type": "object",
-                                    "properties": {
-                                        "code": {
-                                            "type": "boolean"
-                                        },
-                                        "allowed": {
-                                            "type": "boolean"
-                                        }
-                                    },
-                                    "required": ["code", "allowed"]
+                                    "description": "Ignored; accepted so that clients still sending it keep working"
                                 },
                                 "groups": {
                                     "type": "array",
@@ -1869,7 +1778,7 @@ module.exports = {
                                 }
                             }
                         },
-                        "description": "Up to 100 of {user: {id, username or email}, groups, membership, pin}; groups win over membership"
+                        "description": "Up to 100 of {user: {id, username or email}, groups, membership}; groups win over membership"
                     }
                 },
                 "tenant": {

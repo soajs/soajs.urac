@@ -106,6 +106,7 @@ describe("Starting URAC Unit test", () => {
         require("./model/mongo/group.js");
         require("./model/mongo/user.js");
         require("./model/mongo/token.js");
+        require("./lib/message.test.js");
         done();
     });
 
@@ -120,7 +121,6 @@ describe("Starting URAC Unit test", () => {
         require("./bl/lib/join.test.js");
         require("./bl/lib/inviteUsers.test.js");
         require("./bl/lib/uninviteUsers.test.js");
-        require("./bl/lib/editPin.test.js");
 
         done();
     });
