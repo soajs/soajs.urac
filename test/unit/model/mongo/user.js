@@ -691,8 +691,10 @@ describe("Unit test for: model - user", function () {
             data.status = record.status;
             data.tenant = soajs.tenant;
 
-            modelObj.uninvite(data, (err) => {
-                assert.ok(err);
+            // the update always sets ts, so a user found by the condition counts as uninvited
+            modelObj.uninvite(data, (err, nModified) => {
+                assert.ifError(err);
+                assert.equal(nModified, 1);
                 done();
             });
         });
